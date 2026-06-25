@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Акума — Таск Дашбоард</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f4f2;color:#1a1a1a;font-size:14px}
+
+/* NAV */
+nav{background:#fff;border-bottom:1px solid #e0e0de;padding:0 28px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.nav-left{display:flex;align-items:center;gap:12px}
+.nav-logo{width:30px;height:30px;background:#1a1a1a;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px}
+.nav-title{font-weight:600;font-size:15px}
+.nav-badge{font-size:11px;color:#666;padding:3px 8px;background:#f4f4f2;border-radius:4px}
+.nav-right{display:flex;align-items:center;gap:12px}
+#clock{font-size:12px;color:#888;font-variant-numeric:tabular-nums}
+#next-ref{font-size:11px;color:#aaa}
+.btn{padding:6px 14px;border-radius:6px;border:1px solid #e0e0de;background:#fff;color:#444;font-size:12px;cursor:pointer;font-family:inherit;transition:all .15s}
+.btn:hover{background:#f4f4f2}
+.btn-load{opacity:.6;pointer-events:none}
+
+/* STATUS */
+#sbar{padding:7px 28px;display:flex;align-items:center;gap:8px;font-size:12px;color:#888;background:#fafaf8;border-bottom:1px solid #e8e8e6}
+#sdot{width:7px;height:7px;border-radius:50%;background:#ccc;transition:all .3s;flex-shrink:0}
+#sdot.ok{background:#22c55e}
+#sdot.error{background:#ef4444}
+#sdot.loading{background:#f59e0b;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#lupd{margin-left:auto;font-size:11px;color:#aaa}
+
+/* MAIN */
+main{padding:24px 28px;max-width:1440px;margin:0 auto}
+
+/* FILTER */
+.frow{display:flex;align-items:center;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+select,input[type=text]{background:#fff;border:1px solid #e0e0de;color:#1a1a1a;border-radius:6px;padding:6px 10px;font-size:13px;font-family:inherit;outline:none}
+select:focus,input:focus{border-color:#1a1a1a}
+.flbl{font-size:12px;color:#888}
+#rcnt{margin-left:auto;font-size:12px;color:#888}
+
+/* SECTION */
+.stitle{font-size:11px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px;margin-top:28px;display:flex;align-items:center;gap:8px}
+.stitle::after{content:'';flex:1;height:1px;background:#e0e0de}
+.stitle:first-child{margin-top:0}
+
+/* CARD */
+.card{background:#fff;border:1px solid #e8e8e6;border-radius:10px;padding:18px 20px}
+
+/* KPI HERO */
+.kpi-hero{background:#fff;border:1px solid #e8e8e6;border-radius:10px;padding:20px 24px;margin-bottom:14px}
+.kpi-hero-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.kpi-hero-title{font-size:13px;font-weight:600;color:#1a1a1a}
+.kpi-hero-sub{font-size:12px;color:#888}
+.kpi-hero-body{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.kpi-big{text-align:center;padding:16px;background:#fafaf8;border-radius:8px}
+.kpi-big-val{font-size:36px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.kpi-big-lbl{font-size:11px;color:#888;margin-top:6px;text-transform:uppercase;letter-spacing:.05em}
+.kpi-big-pct{font-size:13px;font-weight:600;margin-top:4px}
+.kpi-big-bar{height:4px;background:#e8e8e6;border-radius:2px;margin-top:8px;overflow:hidden}
+.kpi-big-fill{height:100%;border-radius:2px;transition:width .8s ease}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:4px}
+.kpi-card{background:#fff;border:1px solid #e8e8e6;border-radius:10px;padding:16px 18px;transition:border-color .2s}
+.kpi-card:hover{border-color:#ccc}
+.kpi-lbl{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.kpi-val{font-size:26px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.kpi-pct{font-size:12px;color:#888;margin-top:4px}
+.kpi-track{height:2px;background:#f0f0ee;border-radius:1px;margin-top:10px;overflow:hidden}
+.kpi-fill{height:100%;border-radius:2px;transition:width .8s ease}
+
+/* CHARTS */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:4px}
+.chart-card{background:#fff;border:1px solid #e8e8e6;border-radius:10px;padding:18px 20px}
+.chart-title{font-size:12px;font-weight:600;color:#444;margin-bottom:14px}
+.chart-wrap{position:relative;height:220px}
+@media(max-width:900px){.chart-grid{grid-template-columns:1fr}}
+
+/* DEPT TABLE */
+.dept-table{width:100%;border-collapse:collapse}
+.dept-table th{padding:8px 12px;text-align:left;font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #e8e8e6;font-weight:500}
+.dept-table td{padding:9px 12px;border-bottom:1px solid #f0f0ee;font-size:13px;vertical-align:middle}
+.dept-table tr:last-child td{border-bottom:none}
+.dept-table tr:hover td{background:#fafaf8}
+.dept-bar-wrap{display:flex;align-items:center;gap:8px}
+.dept-bar-bg{flex:1;height:6px;background:#f0f0ee;border-radius:3px;overflow:hidden;min-width:60px}
+.dept-bar-fill{height:100%;border-radius:3px;transition:width .8s ease}
+.dept-bar-num{font-size:12px;color:#888;min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* EMP TOP LIST */
+.emp-list{display:flex;flex-direction:column;gap:6px}
+.emp-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;background:#fafaf8}
+.emp-av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;flex-shrink:0;text-transform:uppercase}
+.emp-name{flex:1;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emp-pos{font-size:11px;color:#aaa}
+.emp-cnt{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;min-width:28px;text-align:right}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500}
+.s1{background:#eff6ff;color:#1d4ed8}
+.s2{background:#fefce8;color:#854d0e}
+.s3{background:#f0fdf4;color:#166534}
+.s4{background:#fef2f2;color:#991b1b}
+.s5{background:#faf5ff;color:#6b21a8}
+.s6{background:#f0fdf4;color:#14532d}
+
+/* TREND TABLE */
+.trend-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.trend-cell{background:#fafaf8;border-radius:8px;padding:12px;text-align:center}
+.trend-mon{font-size:11px;color:#888;margin-bottom:6px}
+.trend-open{font-size:18px;font-weight:600;color:#1a1a1a;font-variant-numeric:tabular-nums}
+.trend-done{font-size:13px;color:#16a34a;font-weight:500}
+.trend-over{font-size:11px;color:#dc2626;margin-top:2px}
+.trend-arrow{font-size:11px;margin-top:4px}
+
+/* LOADING */
+#lov{position:fixed;inset:0;background:rgba(244,244,242,.92);z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#lov.hidden{display:none}
+.lspin{width:32px;height:32px;border:2px solid #e0e0de;border-top-color:#1a1a1a;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lmsg{font-size:13px;color:#666}
+.lprog{width:200px;height:3px;background:#e0e0de;border-radius:2px;overflow:hidden}
+.lpfill{height:100%;background:#1a1a1a;border-radius:2px;transition:width .3s}
+
+/* ERROR */
+.ebox{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px 18px;margin-bottom:18px;display:none}
+.ebox h4{color:#dc2626;font-size:13px;margin-bottom:4px}
+.ebox p{color:#666;font-size:12px;line-height:1.6}
+
+/* MODAL */
+.mov{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;z-index:200;padding:20px}
+.mov.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:26px;width:520px;max-width:100%;max-height:85vh;overflow-y:auto;position:relative;border:1px solid #e8e8e6}
+.mcls{position:absolute;top:14px;right:14px;background:none;border:none;color:#aaa;font-size:18px;cursor:pointer}
+.mtitle{font-size:15px;font-weight:600;margin-bottom:16px;padding-right:24px}
+.mrow{display:flex;gap:10px;margin-bottom:8px}
+.mkey{width:130px;flex-shrink:0;font-size:11px;color:#aaa;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+.mval{font-size:13px;color:#333;flex:1}
+.mdesc{background:#fafaf8;border-radius:7px;padding:12px;font-size:13px;line-height:1.6;color:#666;margin-top:10px}
+.mlink{display:inline-block;margin-top:14px;padding:7px 14px;background:#1a1a1a;color:#fff;border-radius:6px;text-decoration:none;font-size:12px}
+
+/* TABLE */
+.twrap{background:#fff;border:1px solid #e8e8e6;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+thead tr{background:#fafaf8;border-bottom:1px solid #e8e8e6}
+th{padding:9px 13px;text-align:left;font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;user-select:none;white-space:nowrap;font-weight:500}
+th:hover{color:#444}
+td{padding:9px 13px;border-bottom:1px solid #f0f0ee;font-size:13px;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#fafaf8}
+.tav{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:#fff;vertical-align:middle;margin-right:5px;text-transform:uppercase}
+
+/* PAGINATION */
+.pgrow{display:flex;align-items:center;gap:5px;padding:11px 13px;border-top:1px solid #f0f0ee}
+.pinfo{font-size:12px;color:#aaa;margin-right:auto}
+.pbtn{min-width:30px;height:30px;border-radius:5px;border:1px solid #e0e0de;background:#fff;color:#444;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:all .15s}
+.pbtn:hover{background:#f4f4f2}
+.pbtn.active{background:#1a1a1a;border-color:#1a1a1a;color:#fff}
+.pbtn:disabled{opacity:.4;cursor:default}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px;color:#aaa;display:none}
+
+@media(max-width:640px){nav{padding:0 16px}main{padding:16px}.kpi-grid{grid-template-columns:repeat(2,1fr)}.kpi-hero-body{grid-template-columns:1fr}.trend-grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<div id="lov">
+  <div class="lspin"></div>
+  <div class="lmsg" id="lmsg">Өгөгдөл татаж байна…</div>
+  <div class="lprog"><div class="lpfill" id="lpf" style="width:0%"></div></div>
+</div>
+
+<nav>
+  <div class="nav-left">
+    <div class="nav-logo">А</div>
+    <span class="nav-title">Акума Таск Дашбоард</span>
+    <span class="nav-badge">2026/01/01 — 2026/05/31</span>
+  </div>
+  <div class="nav-right">
+    <div style="text-align:right">
+      <div id="clock"></div>
+      <div id="next-ref"></div>
+    </div>
+    <button class="btn" id="rbtn" onclick="manualRefresh()">↻ Шинэчлэх</button>
+  </div>
+</nav>
+
+<div id="sbar">
+  <div id="sdot"></div>
+  <span id="stxt">Холбогдож байна…</span>
+  <span id="lupd"></span>
+</div>
+
+<main>
+  <div class="ebox" id="ebox"><h4>Өгөгдөл татахад алдаа гарлаа</h4><p id="emsg"></p></div>
+
+  <!-- FILTER -->
+  <div class="frow">
+    <span class="flbl">Статус</span>
+    <select id="fs" onchange="applyFilters()">
+      <option value="">Бүгд</option>
+      <option value="1">Шинэ</option>
+      <option value="2">Хийгдэж байна</option>
+      <option value="3">Дууссан</option>
+      <option value="4">Хугацаа хэтэрсэн</option>
+      <option value="5">Хойшлогдсон</option>
+      <option value="6">Батлагдсан</option>
+    </select>
+    <span class="flbl">Ажилтан</span>
+    <select id="fu" onchange="applyFilters()"><option value="">Бүгд</option></select>
+    <span class="flbl">Алба</span>
+    <select id="fd" onchange="applyFilters()"><option value="">Бүгд</option></select>
+    <span class="flbl">Эрэмбэ</span>
+    <select id="fp" onchange="applyFilters()">
+      <option value="">Бүгд</option>
+      <option value="1">Яаралтай</option>
+      <option value="2">Өндөр</option>
+      <option value="3">Дунд</option>
+      <option value="4">Бага</option>
+    </select>
+    <div style="position:relative">
+      <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);color:#aaa;font-size:13px;pointer-events:none">⌕</span>
+      <input type="text" id="fq" placeholder="Хайх…" oninput="applyFilters()" style="padding-left:28px;width:160px">
+    </div>
+    <button class="btn" onclick="clearFilters()">× Арилгах</button>
+    <span id="rcnt"></span>
+  </div>
+
+  <!-- BLOCK 1: KPI -->
+  <div class="stitle">Таскийн менежментийн ерөнхий үзүүлэлт</div>
+
+  <!-- KPI Hero -->
+  <div class="kpi-hero" style="margin-bottom:14px">
+    <div class="kpi-hero-top">
+      <div>
+        <div class="kpi-hero-title">Акума Таск KPI — Чанарын үзүүлэлт</div>
+        <div class="kpi-hero-sub">Хугацаандаа явж буй болон дууссан таскийн үр дүн</div>
+      </div>
+      <div id="kpi-hero-date" style="font-size:11px;color:#aaa"></div>
+    </div>
+    <div class="kpi-hero-body" id="kpi-hero-body">
+      <div class="kpi-big">
+        <div class="kpi-big-val" id="kh-ontime" style="color:#16a34a">—</div>
+        <div class="kpi-big-lbl">Хугацаандаа явж байна</div>
+        <div class="kpi-big-pct" id="kh-ontime-pct" style="color:#16a34a">—</div>
+        <div class="kpi-big-bar"><div class="kpi-big-fill" id="kh-ontime-bar" style="background:#16a34a;width:0%"></div></div>
+      </div>
+      <div class="kpi-big">
+        <div class="kpi-big-val" id="kh-done" style="color:#2563eb">—</div>
+        <div class="kpi-big-lbl">Хугацаандаа дууссан</div>
+        <div class="kpi-big-pct" id="kh-done-pct" style="color:#2563eb">—</div>
+        <div class="kpi-big-bar"><div class="kpi-big-fill" id="kh-done-bar" style="background:#2563eb;width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="kpi-card"><div class="kpi-lbl">Нийт таск</div><div class="kpi-val" id="k-total">—</div><div class="kpi-pct" id="k-total-s"></div><div class="kpi-track"><div class="kpi-fill" style="width:100%;background:#1a1a1a"></div></div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Хийгдэж байна</div><div class="kpi-val" id="k-prog" style="color:#d97706">—</div><div class="kpi-pct" id="k-prog-p"></div><div class="kpi-track"><div class="kpi-fill" id="k-prog-b" style="background:#d97706"></div></div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Дууссан</div><div class="kpi-val" id="k-done" style="color:#16a34a">—</div><div class="kpi-pct" id="k-done-p"></div><div class="kpi-track"><div class="kpi-fill" id="k-done-b" style="background:#16a34a"></div></div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Анхаарах</div><div class="kpi-val" id="k-over" style="color:#dc2626">—</div><div class="kpi-pct" id="k-over-p"></div><div class="kpi-track"><div class="kpi-fill" id="k-over-b" style="background:#dc2626"></div></div></div>
+    <div class="kpi-card"><div class="kpi-lbl">Гүйцэтгэл</div><div class="kpi-val" id="k-rate" style="color:#2563eb">—</div><div class="kpi-pct" id="k-rate-s" style="font-size:11px;color:#aaa"></div><div class="kpi-track"><div class="kpi-fill" id="k-rate-b" style="background:#2563eb"></div></div></div>
+  </div>
+
+  <!-- BLOCK 2: Monthly chart -->
+  <div class="stitle">Сар сарын таск үүсгэлт</div>
+  <div class="chart-card">
+    <div class="chart-title">2026 оны 1–5 сарын үүсгэгдсэн таск</div>
+    <div class="chart-wrap"><canvas id="monthChart"></canvas></div>
+  </div>
+
+  <!-- BLOCK 3: Dept load -->
+  <div class="stitle">Таск ачаалал, тархалтын үзүүлэлт</div>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Албаар таск ачаалал</div>
+      <div style="overflow-x:auto">
+        <table class="dept-table" id="dept-table">
+          <thead><tr><th>Алба</th><th>Нийт</th><th>Явцтай</th><th>Дууссан</th><th>Хэтэрсэн</th><th>Тархалт</th></tr></thead>
+          <tbody id="dept-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" style="margin-bottom:8px">Ачааллын тэнцвэр</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px">🔴 Хамгийн их ачаалалтай</div>
+      <div class="emp-list" id="emp-top"></div>
+      <div style="font-size:11px;color:#888;margin:14px 0 10px">⚪ Таскгүй ажилтнууд</div>
+      <div class="emp-list" id="emp-zero"></div>
+    </div>
+  </div>
+
+  <!-- BLOCK 4: Time analysis -->
+  <div class="stitle">Хугацааны шинжилгээ</div>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Дундаж хаагдах хугацаа (өдөр)</div>
+      <div class="chart-wrap"><canvas id="timeChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Дедлайнаас хэдэн өдөр хоцорсон — Топ 10</div>
+      <div style="overflow-x:auto;max-height:240px;overflow-y:auto">
+        <table class="dept-table" id="late-table">
+          <thead><tr><th>Ажилтан</th><th>Хоцрол (өдөр)</th><th>Таск</th></tr></thead>
+          <tbody id="late-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- BLOCK 5: Load balance -->
+  <div class="stitle">Ачааллын тэнцвэр — Нэг ажилтанд ногдох таск</div>
+  <div class="chart-card" style="margin-bottom:0">
+    <div class="chart-title">Ажилтан бүрийн таск ачаалал (яаралтай тодруулсан)</div>
+    <div class="chart-wrap" style="height:300px"><canvas id="loadChart"></canvas></div>
+  </div>
+
+  <!-- BLOCK 6: Trend -->
+  <div class="stitle">Чиг хандлага</div>
+  <div class="chart-card" style="margin-bottom:14px">
+    <div class="chart-title">Сар бүрийн нээгдсэн vs дууссан таск</div>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="chart-title" style="margin-bottom:12px">Сарын дүн</div>
+    <div class="trend-grid" id="trend-cells"></div>
+  </div>
+
+  <!-- TASK TABLE -->
+  <div class="stitle">Бүх таск</div>
+  <div class="twrap">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="doSort('ID')">#</th>
+          <th onclick="doSort('TITLE')">Нэр</th>
+          <th onclick="doSort('RESPONSIBLE_NAME')">Хариуцагч</th>
+          <th>Алба</th>
+          <th onclick="doSort('STATUS')">Статус</th>
+          <th onclick="doSort('PRIORITY')">Эрэмбэ</th>
+          <th onclick="doSort('DEADLINE')">Дедлайн</th>
+          <th onclick="doSort('TIME_SPENT_IN_LOGS')">Цаг</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="ttbody"></tbody>
+    </table>
+    <div class="empty" id="empty">📋 Таск олдсонгүй</div>
+    <div class="pgrow">
+      <span class="pinfo" id="pinfo"></span>
+      <div id="pgn" style="display:flex;gap:4px"></div>
+    </div>
+  </div>
+</main>
+
+<!-- MODAL -->
+<div class="mov" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="mcls" onclick="document.getElementById('modal').classList.remove('open')">✕</button>
+    <div class="mtitle" id="mtitle"></div>
+    <div id="mbody"></div>
+  </div>
+</div>
+
+<script>
+const WH = 'https://akuma.bitrix24.com/rest/61022/sxrc88tk3zsnh07w/';
+const DATE_FROM = '2026-01-01';
+const DATE_TO   = '2026-05-31';
+const PAGE_SIZE = 30;
+const REFRESH_H = 15;
+
+let allTasks=[], filteredTasks=[], users={}, depts={};
+let curPage=1, sortKey='DEADLINE', sortDir=1;
+let charts={};
+
+const ST={'1':['Шинэ','s1'],'2':['Хийгдэж байна','s2'],'3':['Дууссан','s3'],'4':['Хугацаа хэтэрсэн','s4'],'5':['Хойшлогдсон','s5'],'6':['Батлагдсан','s6']};
+const PR={'1':['Яаралтай','p1'],'2':['Өндөр','p2'],'3':['Дунд','p3'],'4':['Бага','p4']};
+const MONTHS=['1-р сар','2-р сар','3-р сар','4-р сар','5-р сар'];
+
+function rs(t){return String(t.REAL_STATUS||'1');}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function pct(a,b){return b?Math.round(a/b*100):0;}
+function avColor(s){const c=['#374151','#1d4ed8','#0f766e','#7c3aed','#be185d','#b45309','#047857','#6d28d9'];let h=0;for(const x of String(s||''))h=(h*31+x.charCodeAt(0))&0xffffffff;return c[Math.abs(h)%c.length];}
+function inits(u){return ((u.NAME||'')[0]||'?');}
+
+/* CLOCK */
+function tick(){
+  const now=new Date();
+  document.getElementById('clock').textContent=now.toLocaleTimeString('mn-MN');
+  const nx=new Date();nx.setHours(REFRESH_H,0,0,0);
+  if(nx<=now)nx.setDate(nx.getDate()+1);
+  const d=nx-now,h=Math.floor(d/3600000),m=Math.floor((d%3600000)/60000);
+  document.getElementById('next-ref').textContent=`15:00 шинэчлэл: ${h}ц ${m}м`;
+  if(now.getHours()===REFRESH_H&&now.getMinutes()===0&&now.getSeconds()<5)loadData();
+}
+setInterval(tick,1000);tick();
+
+/* API */
+async function b24(method,params={}){
+  const url=new URL(WH+method+'.json');
+  function flat(o,pre=''){Object.entries(o).forEach(([k,v])=>{const key=pre?`${pre}[${k}]`:k;if(v!==null&&typeof v==='object'&&!Array.isArray(v))flat(v,key);else if(Array.isArray(v))v.forEach(i=>url.searchParams.append(key+'[]',i));else url.searchParams.set(key,v);});}
+  flat(params);
+  const r=await fetch(url.toString());
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  if(d.error)throw new Error(d.error_description||d.error);
+  return d;
+}
+
+async function b24all(method,params={}){
+  let start=0,results=[];
+  while(true){
+    const d=await b24(method,{...params,start});
+    const items=Array.isArray(d.result)?d.result:[];
+    results=results.concat(items);
+    start+=50;
+    if(start>=(d.total||0)||!items.length)break;
+  }
+  return results;
+}
+
+/* LOAD */
+async function loadData(){
+  showOv(true,'Хэлтэсийн мэдээлэл татаж байна…',5);
+  document.getElementById('ebox').style.display='none';
+  document.getElementById('rbtn').classList.add('btn-load');
+  try{
+    // 1. Departments
+    const dd=await b24('department.get',{});
+    depts={};
+    (dd.result||[]).forEach(d=>{depts[d.ID]={name:d.NAME,parentId:d.PARENT_ID};});
+
+    // 2. Users
+    const allUsers=await b24all('user.get',{ACTIVE:true});
+    users={};
+    allUsers.forEach(u=>{
+      const deptId=(u.UF_DEPARTMENT||[])[0];
+      users[u.ID]={
+        name:[u.NAME,u.LAST_NAME].filter(Boolean).join(' ')||'#'+u.ID,
+        initials:(u.NAME||'')[0]||'?',
+        position:u.WORK_POSITION||'',
+        deptId:deptId,
+        deptName:depts[deptId]?.name||'Тодорхойгүй'
+      };
+    });
+
+    // Populate filters
+    const fu=document.getElementById('fu');
+    fu.innerHTML='<option value="">Бүгд</option>';
+    Object.entries(users).sort((a,b)=>a[1].name.localeCompare(b[1].name))
+      .forEach(([id,u])=>{fu.innerHTML+=`<option value="${id}">${esc(u.name)}</option>`});
+
+    const fd=document.getElementById('fd');
+    fd.innerHTML='<option value="">Бүгд</option>';
+    const usedDepts=new Set(Object.values(users).map(u=>u.deptId).filter(Boolean));
+    [...usedDepts].sort((a,b)=>(depts[a]?.name||'').localeCompare(depts[b]?.name||''))
+      .forEach(id=>{if(depts[id])fd.innerHTML+=`<option value="${id}">${esc(depts[id].name)}</option>`});
+
+    // 3. Tasks - fetch all, filter by date in JS
+    showOv(true,'Таск татаж байна…',20);
+    const raw=await b24allWithProg('task.item.list',{ORDER:{CREATED_DATE:'desc'}});
+
+    // Filter by created date 2026-01-01 to 2026-05-31
+    const from=new Date(DATE_FROM);
+    const to=new Date(DATE_TO);to.setHours(23,59,59);
+    allTasks=raw.filter(t=>{
+      if(!t.CREATED_DATE)return false;
+      const cd=new Date(t.CREATED_DATE);
+      return cd>=from && cd<=to;
+    });
+
+    setStatus('ok',`${allTasks.length} таск амжилттай татлаа`);
+    document.getElementById('lupd').textContent='Шинэчлэгдсэн: '+new Date().toLocaleTimeString('mn-MN');
+    showOv(false);
+    applyFilters();
+  }catch(err){
+    showOv(false);
+    setStatus('error','Алдаа гарлаа');
+    document.getElementById('ebox').style.display='block';
+    document.getElementById('emsg').textContent='Bitrix24 API холбогдсонгүй: '+err.message;
+  }finally{
+    document.getElementById('rbtn').classList.remove('btn-load');
+  }
+}
+
+async function b24allWithProg(method,params={}){
+  let start=0,results=[],total=0;
+  while(true){
+    const d=await b24(method,{...params,start});
+    const items=Array.isArray(d.result)?d.result:[];
+    results=results.concat(items);
+    if(!total)total=d.total||0;
+    start+=50;
+    const p=total?Math.min(95,20+Math.round(start/total*75)):50;
+    showOv(true,`Таск татаж байна… ${Math.min(start,total)}/${total}`,p);
+    if(start>=total||!items.length)break;
+  }
+  return results;
+}
+
+function showOv(show,msg='',p=0){
+  document.getElementById('lov').classList.toggle('hidden',!show);
+  if(show){document.getElementById('lmsg').textContent=msg;document.getElementById('lpf').style.width=p+'%';}
+}
+function setStatus(s,m){document.getElementById('sdot').className=s;document.getElementById('stxt').textContent=m;}
+function manualRefresh(){loadData();}
+
+/* FILTERS */
+function applyFilters(){
+  const st=document.getElementById('fs').value;
+  const us=document.getElementById('fu').value;
+  const dp=document.getElementById('fd').value;
+  const pr=document.getElementById('fp').value;
+  const q=document.getElementById('fq').value.toLowerCase();
+
+  filteredTasks=allTasks.filter(t=>{
+    if(st&&rs(t)!==st)return false;
+    if(us&&String(t.RESPONSIBLE_ID)!==us)return false;
+    if(dp){const u=users[t.RESPONSIBLE_ID];if(!u||String(u.deptId)!==dp)return false;}
+    if(pr&&String(t.PRIORITY)!==pr)return false;
+    if(q&&!(t.TITLE||'').toLowerCase().includes(q))return false;
+    return true;
+  });
+
+  filteredTasks.sort((a,b)=>{
+    let va=a[sortKey]||'',vb=b[sortKey]||'';
+    if(sortKey==='DEADLINE'||sortKey==='CREATED_DATE'){va=va?new Date(va):new Date('2099');vb=vb?new Date(vb):new Date('2099');}
+    if(sortKey==='ID'||sortKey==='PRIORITY'){va=+va;vb=+vb;}
+    if(va<vb)return -sortDir;if(va>vb)return sortDir;return 0;
+  });
+  document.getElementById('rcnt').textContent=filteredTasks.length+' таск';
+  curPage=1;
+  renderAll();
+}
+
+function clearFilters(){
+  ['fs','fu','fd','fp'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fq').value='';
+  applyFilters();
+}
+function doSort(k){sortDir=sortKey===k?-sortDir:1;sortKey=k;applyFilters();}
+
+/* RENDER ALL */
+function renderAll(){
+  renderKPI();
+  renderMonthChart();
+  renderDeptBlock();
+  renderTimeAnalysis();
+  renderLoadChart();
+  renderTrend();
+  renderTable();
+}
+
+/* BLOCK 1: KPI */
+function renderKPI(){
+  const T=filteredTasks,now=new Date();
+  const total=T.length;
+  const done=T.filter(t=>rs(t)==='3'||rs(t)==='6').length;
+  const prog=T.filter(t=>rs(t)==='2').length;
+  const over=T.filter(t=>t.DEADLINE&&new Date(t.DEADLINE)<now&&rs(t)!=='3'&&rs(t)!=='6').length;
+
+  // Хугацаандаа явж байна = явцтай + дедлайн хэтрээгүй
+  const ontime=T.filter(t=>rs(t)==='2'&&(!t.DEADLINE||new Date(t.DEADLINE)>=now)).length;
+  // Хугацаандаа дууссан = дедлайн байгаа + дедлайнаас өмнө дууссан
+  const doneOnTime=T.filter(t=>{
+    if(rs(t)!=='3'&&rs(t)!=='6')return false;
+    if(!t.DEADLINE||!t.CLOSED_DATE)return rs(t)==='3'; // дедлайнгүй дуусснийг дооссон гэж тооц
+    return new Date(t.CLOSED_DATE)<=new Date(t.DEADLINE);
+  }).length;
+
+  const rateBase=T.filter(t=>t.DEADLINE&&new Date(t.DEADLINE)<now).length;
+  const rateVal=rateBase?Math.round(T.filter(t=>(rs(t)==='3'||rs(t)==='6')&&t.DEADLINE&&new Date(t.DEADLINE)>=new Date(t.CLOSED_DATE||'2099')).length/rateBase*100):0;
+
+  // Hero KPI
+  document.getElementById('kh-ontime').textContent=ontime;
+  document.getElementById('kh-ontime-pct').textContent=pct(ontime,total)+'%';
+  document.getElementById('kh-ontime-bar').style.width=pct(ontime,total)+'%';
+  document.getElementById('kh-done').textContent=doneOnTime;
+  document.getElementById('kh-done-pct').textContent=pct(doneOnTime,total)+'%';
+  document.getElementById('kh-done-bar').style.width=pct(doneOnTime,total)+'%';
+  document.getElementById('kpi-hero-date').textContent=new Date().toLocaleDateString('mn-MN');
+
+  // KPI cards
+  set('k-total',total,'Нийт үүсгэгдсэн','');
+  set('k-prog',prog,pct(prog,total)+'% нийтийн','k-prog-b','#d97706',pct(prog,total));
+  set('k-done',done,pct(done,total)+'% нийтийн','k-done-b','#16a34a',pct(done,total));
+  set('k-over',over,pct(over,total)+'% нийтийн','k-over-b','#dc2626',pct(over,total));
+  document.getElementById('k-rate').textContent=rateVal+'%';
+  document.getElementById('k-rate-s').textContent=`Дедлайн өнгөрсөн таскаас`;
+  document.getElementById('k-rate-b').style.width=rateVal+'%';
+
+  function set(id,val,sub,bid,color,pv){
+    document.getElementById(id).textContent=val;
+    const ps=document.getElementById(id+'-p');if(ps)ps.textContent=sub;
+    if(bid){document.getElementById(bid).style.width=(pv||0)+'%';if(color)document.getElementById(bid).style.background=color;}
+  }
+}
+
+/* BLOCK 2: Monthly chart */
+function renderMonthChart(){
+  const months=[1,2,3,4,5];
+  const counts=months.map(m=>filteredTasks.filter(t=>{
+    if(!t.CREATED_DATE)return false;
+    const d=new Date(t.CREATED_DATE);
+    return d.getFullYear()===2026&&d.getMonth()+1===m;
+  }).length);
+
+  const ctx=document.getElementById('monthChart');
+  if(charts.month)charts.month.destroy();
+  charts.month=new Chart(ctx,{
+    type:'bar',
+    data:{labels:MONTHS,datasets:[{label:'Үүсгэгдсэн таск',data:counts,backgroundColor:'rgba(37,99,235,0.15)',borderColor:'#2563eb',borderWidth:1.5,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'#f0f0ee'},ticks:{stepSize:1}},x:{grid:{display:false}}}}
+  });
+}
+
+/* BLOCK 3: Dept */
+function renderDeptBlock(){
+  const now=new Date();
+  const byDept={};
+  filteredTasks.forEach(t=>{
+    const u=users[t.RESPONSIBLE_ID];
+    const did=u?.deptId||'0';
+    const dn=u?.deptName||'Тодорхойгүй';
+    if(!byDept[did])byDept[did]={name:dn,tasks:[],done:0,prog:0,over:0};
+    byDept[did].tasks.push(t);
+    if(rs(t)==='3'||rs(t)==='6')byDept[did].done++;
+    else if(rs(t)==='2')byDept[did].prog++;
+    if(t.DEADLINE&&new Date(t.DEADLINE)<now&&rs(t)!=='3'&&rs(t)!=='6')byDept[did].over++;
+  });
+
+  const sorted=Object.entries(byDept).sort((a,b)=>b[1].tasks.length-a[1].tasks.length);
+  const max=sorted[0]?.[1].tasks.length||1;
+
+  document.getElementById('dept-tbody').innerHTML=sorted.map(([did,d])=>`
+    <tr>
+      <td style="font-weight:500;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(d.name)}">${esc(d.name)}</td>
+      <td style="font-weight:600;font-variant-numeric:tabular-nums">${d.tasks.length}</td>
+      <td style="color:#d97706">${d.prog}</td>
+      <td style="color:#16a34a">${d.done}</td>
+      <td style="color:#dc2626">${d.over}</td>
+      <td>
+        <div class="dept-bar-wrap">
+          <div class="dept-bar-bg"><div class="dept-bar-fill" style="width:${Math.round(d.tasks.length/max*100)}%;background:#2563eb"></div></div>
+          <span class="dept-bar-num">${pct(d.tasks.length,filteredTasks.length)}%</span>
+        </div>
+      </td>
+    </tr>`).join('');
+
+  // Top & zero
+  const byUser={};
+  filteredTasks.forEach(t=>{
+    const uid=t.RESPONSIBLE_ID||'0';
+    if(!byUser[uid])byUser[uid]=0;
+    byUser[uid]++;
+  });
+  const allUserIds=Object.keys(users);
+  const zeroUsers=allUserIds.filter(id=>!byUser[id]);
+  const topUsers=Object.entries(byUser).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  document.getElementById('emp-top').innerHTML=topUsers.map(([uid,cnt])=>{
+    const u=users[uid]||{name:'#'+uid,initials:'?',position:''};
+    return `<div class="emp-row">
+      <div class="emp-av" style="background:${avColor(uid)}">${esc(u.initials.toUpperCase())}</div>
+      <div style="flex:1;min-width:0"><div class="emp-name">${esc(u.name)}</div><div class="emp-pos">${esc(u.position)}</div></div>
+      <div class="emp-cnt" style="color:#dc2626">${cnt}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('emp-zero').innerHTML=zeroUsers.slice(0,5).map(uid=>{
+    const u=users[uid]||{name:'#'+uid,initials:'?',position:''};
+    return `<div class="emp-row">
+      <div class="emp-av" style="background:#ccc">${esc(u.initials.toUpperCase())}</div>
+      <div style="flex:1;min-width:0"><div class="emp-name">${esc(u.name)}</div><div class="emp-pos">${esc(u.position)}</div></div>
+      <div class="emp-cnt" style="color:#aaa">0</div>
+    </div>`;
+  }).join('')+(zeroUsers.length>5?`<div style="font-size:11px;color:#aaa;text-align:center;padding:6px">+ ${zeroUsers.length-5} ажилтан</div>`:'');
+}
+
+/* BLOCK 4: Time analysis */
+function renderTimeAnalysis(){
+  const now=new Date();
+  // Avg close time by dept
+  const byDept={};
+  filteredTasks.forEach(t=>{
+    if((rs(t)!=='3'&&rs(t)!=='6')||!t.CREATED_DATE||!t.CLOSED_DATE)return;
+    const u=users[t.RESPONSIBLE_ID];
+    const dn=u?.deptName||'Тодорхойгүй';
+    if(!byDept[dn])byDept[dn]=[];
+    const days=(new Date(t.CLOSED_DATE)-new Date(t.CREATED_DATE))/86400000;
+    if(days>=0)byDept[dn].push(days);
+  });
+  const deptAvg=Object.entries(byDept).map(([n,arr])=>({name:n,avg:Math.round(arr.reduce((a,b)=>a+b,0)/arr.length)})).sort((a,b)=>b.avg-a.avg).slice(0,8);
+
+  const ctx=document.getElementById('timeChart');
+  if(charts.time)charts.time.destroy();
+  charts.time=new Chart(ctx,{
+    type:'bar',
+    data:{labels:deptAvg.map(d=>d.name.length>12?d.name.slice(0,12)+'…':d.name),datasets:[{label:'Дундаж өдөр',data:deptAvg.map(d=>d.avg),backgroundColor:'rgba(124,58,237,0.15)',borderColor:'#7c3aed',borderWidth:1.5,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,grid:{color:'#f0f0ee'}},y:{grid:{display:false},ticks:{font:{size:11}}}}}
+  });
+
+  // Late tasks
+  const late=filteredTasks.filter(t=>t.DEADLINE&&(rs(t)!=='3'&&rs(t)!=='6')&&new Date(t.DEADLINE)<now)
+    .map(t=>({...t,days:Math.floor((now-new Date(t.DEADLINE))/86400000)}))
+    .sort((a,b)=>b.days-a.days).slice(0,10);
+
+  document.getElementById('late-tbody').innerHTML=late.map(t=>{
+    const u=users[t.RESPONSIBLE_ID]||{name:t.RESPONSIBLE_NAME||'-'};
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:6px">
+        <div class="tav" style="background:${avColor(t.RESPONSIBLE_ID)}">${esc((u.initials||'?').toUpperCase())}</div>
+        ${esc(u.name)}
+      </div></td>
+      <td style="color:#dc2626;font-weight:600">+${t.days} өдөр</td>
+      <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(t.TITLE||'')}">${esc(t.TITLE||'—')}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* BLOCK 5: Load chart */
+function renderLoadChart(){
+  const byUser={};
+  const urgByUser={};
+  filteredTasks.forEach(t=>{
+    const uid=t.RESPONSIBLE_ID||'0';
+    if(!byUser[uid])byUser[uid]=0;
+    if(!urgByUser[uid])urgByUser[uid]=0;
+    byUser[uid]++;
+    if(String(t.PRIORITY)==='1')urgByUser[uid]++;
+  });
+  const sorted=Object.entries(byUser).sort((a,b)=>b[1]-a[1]).slice(0,20);
+  const labels=sorted.map(([uid])=>{const u=users[uid];return u?u.name.split('.').pop()||u.name:'#'+uid;});
+  const data=sorted.map(([,c])=>c);
+  const urgData=sorted.map(([uid])=>urgByUser[uid]||0);
+
+  const ctx=document.getElementById('loadChart');
+  if(charts.load)charts.load.destroy();
+  charts.load=new Chart(ctx,{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Нийт таск',data,backgroundColor:'rgba(37,99,235,0.12)',borderColor:'#2563eb',borderWidth:1.5,borderRadius:4},
+      {label:'Яаралтай',data:urgData,backgroundColor:'rgba(220,38,38,0.2)',borderColor:'#dc2626',borderWidth:1.5,borderRadius:4}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:11}}}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,grid:{color:'#f0f0ee'}}}}
+  });
+}
+
+/* BLOCK 6: Trend */
+function renderTrend(){
+  const months=[1,2,3,4,5];
+  const opened=months.map(m=>filteredTasks.filter(t=>{if(!t.CREATED_DATE)return false;const d=new Date(t.CREATED_DATE);return d.getFullYear()===2026&&d.getMonth()+1===m;}).length);
+  const closed=months.map(m=>filteredTasks.filter(t=>{if(!t.CLOSED_DATE||(rs(t)!=='3'&&rs(t)!=='6'))return false;const d=new Date(t.CLOSED_DATE);return d.getFullYear()===2026&&d.getMonth()+1===m;}).length);
+  const overdues=months.map(m=>{
+    const mEnd=new Date(2026,m,0);
+    return filteredTasks.filter(t=>{
+      if(!t.DEADLINE)return false;
+      const dl=new Date(t.DEADLINE);
+      return dl.getFullYear()===2026&&dl.getMonth()+1===m&&(rs(t)!=='3'&&rs(t)!=='6');
+    }).length;
+  });
+
+  const ctx=document.getElementById('trendChart');
+  if(charts.trend)charts.trend.destroy();
+  charts.trend=new Chart(ctx,{
+    type:'line',
+    data:{labels:MONTHS,datasets:[
+      {label:'Нээгдсэн',data:opened,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.05)',borderWidth:2,tension:.3,pointRadius:4},
+      {label:'Дууссан',data:closed,borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,0.05)',borderWidth:2,tension:.3,pointRadius:4},
+      {label:'Хугацаа хэтэрсэн',data:overdues,borderColor:'#dc2626',backgroundColor:'rgba(220,38,38,0.05)',borderWidth:2,tension:.3,pointRadius:4,borderDash:[4,4]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:11}}}},scales:{y:{beginAtZero:true,grid:{color:'#f0f0ee'}},x:{grid:{display:false}}}}
+  });
+
+  // Trend cells
+  document.getElementById('trend-cells').innerHTML=months.map((m,i)=>{
+    const diff=closed[i]-overdues[i];
+    const arrow=diff>0?'↑ Сайжирсан':diff<0?'↓ Доройтсон':'→ Өөрчлөлтгүй';
+    const arrowColor=diff>0?'#16a34a':diff<0?'#dc2626':'#888';
+    return `<div class="trend-cell">
+      <div class="trend-mon">${MONTHS[i]}</div>
+      <div class="trend-open">${opened[i]}</div>
+      <div class="trend-done">✓ ${closed[i]} дууссан</div>
+      <div class="trend-over">⚠ ${overdues[i]} хэтэрсэн</div>
+      <div class="trend-arrow" style="color:${arrowColor}">${arrow}</div>
+    </div>`;
+  }).join('');
+}
+
+/* TABLE */
+function renderTable(){
+  const now=new Date();
+  const start=(curPage-1)*PAGE_SIZE;
+  const slice=filteredTasks.slice(start,start+PAGE_SIZE);
+  const tbody=document.getElementById('ttbody');
+  const empty=document.getElementById('empty');
+  if(!filteredTasks.length){tbody.innerHTML='';empty.style.display='block';document.getElementById('pinfo').textContent='';document.getElementById('pgn').innerHTML='';return;}
+  empty.style.display='none';
+  tbody.innerHTML=slice.map(t=>{
+    const u=users[t.RESPONSIBLE_ID]||{name:t.RESPONSIBLE_NAME||'-',initials:'?',deptName:'-'};
+    const dl=t.DEADLINE?new Date(t.DEADLINE):null;
+    const diff=dl?(dl-now)/86400000:null;
+    const dlCls=!dl?'':diff<0?'style="color:#dc2626;font-weight:600"':diff<3?'style="color:#d97706"':'';
+    const dlTxt=dl?dl.toLocaleDateString('mn-MN'):'—';
+    const secs=+(t.TIME_SPENT_IN_LOGS||0);
+    const tStr=secs?`${Math.floor(secs/3600)}ц ${Math.floor((secs%3600)/60)}м`:'—';
+    const [slbl,scls]=ST[rs(t)]||['—','s1'];
+    const [plbl,pcls]=PR[String(t.PRIORITY)]||['Дунд','p3'];
+    return `<tr>
+      <td style="color:#aaa;font-size:12px">${t.ID}</td>
+      <td style="max-width:220px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block" title="${esc(t.TITLE||'')}">${esc(t.TITLE||'—')}</span></td>
+      <td><div style="display:flex;align-items:center"><div class="tav" style="background:${avColor(t.RESPONSIBLE_ID)}">${esc((u.initials||'?').toUpperCase())}</div>${esc(u.name)}</div></td>
+      <td style="font-size:11px;color:#888;white-space:nowrap">${esc(u.deptName)}</td>
+      <td><span class="badge ${scls}">${slbl}</span></td>
+      <td><span class="badge ${pcls}">${plbl}</span></td>
+      <td ${dlCls}>${dlTxt}</td>
+      <td style="font-size:12px;color:#888">${tStr}</td>
+      <td><button class="btn" style="padding:3px 10px;font-size:11px" onclick="openModal('${t.ID}')">→</button></td>
+    </tr>`;
+  }).join('');
+  const total=Math.ceil(filteredTasks.length/PAGE_SIZE);
+  document.getElementById('pinfo').textContent=`${start+1}–${Math.min(start+PAGE_SIZE,filteredTasks.length)} / ${filteredTasks.length}`;
+  renderPgn(total);
+}
+
+function renderPgn(total){
+  const pg=document.getElementById('pgn');
+  if(total<=1){pg.innerHTML='';return;}
+  const pages=[];
+  for(let i=1;i<=total;i++){if(i===1||i===total||Math.abs(i-curPage)<=2)pages.push(i);else if(pages[pages.length-1]!=='…')pages.push('…');}
+  pg.innerHTML=`<button class="pbtn" onclick="goPage(${curPage-1})" ${curPage===1?'disabled':''}>‹</button>`
+    +pages.map(p=>p==='…'?`<span class="pbtn" style="cursor:default">…</span>`:`<button class="pbtn ${p===curPage?'active':''}" onclick="goPage(${p})">${p}</button>`).join('')
+    +`<button class="pbtn" onclick="goPage(${curPage+1})" ${curPage===total?'disabled':''}>›</button>`;
+}
+
+function goPage(p){const t=Math.ceil(filteredTasks.length/PAGE_SIZE);if(p<1||p>t)return;curPage=p;renderTable();}
+
+/* MODAL */
+function openModal(id){
+  const t=allTasks.find(x=>String(x.ID)===String(id));if(!t)return;
+  const u=users[t.RESPONSIBLE_ID]||{name:'-',deptName:'-'};
+  const cr=users[t.CREATED_BY]||{name:t.CREATED_BY_NAME||'-'};
+  const dl=t.DEADLINE?new Date(t.DEADLINE).toLocaleDateString('mn-MN'):'—';
+  const cd=t.CREATED_DATE?new Date(t.CREATED_DATE).toLocaleDateString('mn-MN'):'—';
+  const secs=+(t.TIME_SPENT_IN_LOGS||0);
+  const ts=secs?`${Math.floor(secs/3600)}ц ${Math.floor((secs%3600)/60)}м`:'—';
+  const [slbl,scls]=ST[rs(t)]||['—','s1'];
+  const [plbl,pcls]=PR[String(t.PRIORITY)]||['Дунд','p3'];
+  document.getElementById('mtitle').textContent=t.TITLE||'Нэргүй';
+  document.getElementById('mbody').innerHTML=`
+    <div class="mrow"><div class="mkey">Статус</div><div class="mval"><span class="badge ${scls}">${slbl}</span></div></div>
+    <div class="mrow"><div class="mkey">Эрэмбэ</div><div class="mval"><span class="badge ${pcls}">${plbl}</span></div></div>
+    <div class="mrow"><div class="mkey">Хариуцагч</div><div class="mval">${esc(u.name)}</div></div>
+    <div class="mrow"><div class="mkey">Алба</div><div class="mval">${esc(u.deptName)}</div></div>
+    <div class="mrow"><div class="mkey">Үүсгэсэн</div><div class="mval">${esc(cr.name)}</div></div>
+    <div class="mrow"><div class="mkey">Огноо</div><div class="mval">${cd}</div></div>
+    <div class="mrow"><div class="mkey">Дедлайн</div><div class="mval">${dl}</div></div>
+    <div class="mrow"><div class="mkey">Зарцуулсан</div><div class="mval">${ts}</div></div>
+    <div class="mrow"><div class="mkey">ID</div><div class="mval" style="color:#aaa">#${t.ID}</div></div>
+    ${t.DESCRIPTION?`<div class="mdesc">${esc(t.DESCRIPTION).replace(/\n/g,'<br>')}</div>`:''}
+    <a class="mlink" href="https://akuma.bitrix24.com/company/personal/user/${t.RESPONSIBLE_ID}/tasks/task/view/${t.ID}/" target="_blank">Bitrix24-д нээх →</a>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(e){if(e.target===document.getElementById('modal'))document.getElementById('modal').classList.remove('open');}
+
+loadData();
+</script>
+</body>
+</html>
